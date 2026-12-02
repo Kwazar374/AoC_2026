@@ -11,6 +11,9 @@
 #include <array>
 #include <cstdint>
 #include <limits>
+#include <unordered_map>
+#include <utility>
+#include <ranges>
 
 // Reads the input file and stores its contents in a vector of int32_t
 std::vector<int32_t> ReadInput(const std::string &FileName)
@@ -87,7 +90,7 @@ std::array<FrequencyEntry, 3> FindTopThree(
     std::optional<int32_t> CurrentCountedID = std::nullopt;
     int32_t Counter = 0;
 
-    for (const auto ID : SortedIDs)
+    for (const auto& ID : SortedIDs)
     {
         if (!CurrentCountedID || ID != CurrentCountedID.value())
         {
@@ -153,6 +156,43 @@ void SolvePart2(const std::vector<int32_t> &Input)
 }
 
 ///////////////////////////////////////////////////////
+// Alternative shorter solution inspired by solution by @SoniaSwierz
+void SolveBothParts(const std::string &FileName)
+{
+    std::ifstream File(FileName);
+
+    if (!File.is_open())
+    {
+        throw std::runtime_error("Could not open file: " + FileName);
+    }
+
+    std::unordered_map<int32_t, int32_t> Frequencies;
+
+    int32_t Number {};
+    while (File >> Number)
+    {
+        ++Frequencies[Number];
+    }
+
+    if (!File.eof())
+    {
+        throw std::runtime_error("Invalid input format");
+    }
+
+    std::vector<std::pair<int32_t, int32_t>> FrequenciesVector(
+        Frequencies.begin(),
+        Frequencies.end()
+    );
+
+    std::ranges::sort(FrequenciesVector, {}, &std::pair<int32_t, int32_t>::second);
+
+    size_t Size = FrequenciesVector.size();
+
+    std::println("\nAlternative solution");
+    std::println("PART 1: {}", FrequenciesVector[Size - 1].first * FrequenciesVector[Size - 2].first * FrequenciesVector[Size - 3].first);
+    std::println("PART 2: {}", FrequenciesVector[0].first * FrequenciesVector[1].first * FrequenciesVector[2].first);
+}
+///////////////////////////////////////////////////////
 
 int main()
 {
@@ -163,6 +203,8 @@ int main()
     SolvePart1(Input);
 
     SolvePart2(Input);
+
+    SolveBothParts("input.txt");
 
     return 0;
 }
