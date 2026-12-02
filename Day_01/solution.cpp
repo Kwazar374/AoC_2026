@@ -12,8 +12,8 @@
 #include <cstdint>
 #include <limits>
 
-// READ INPUT
-std::vector<int32_t> ReadInput(const std::string& FileName)
+// Reads the input file and stores its contents in a vector of int32_t
+std::vector<int32_t> ReadInput(const std::string &FileName)
 {
     std::ifstream File(FileName);
 
@@ -39,66 +39,91 @@ std::vector<int32_t> ReadInput(const std::string& FileName)
     return Numbers;
 }
 
-// SOLVE PART 1
-// Identify three most common ID in the input vectors
-void SolvePart1(const std::vector<int32_t>& Input)
+// Represents an ID and its occurrence count
+struct FrequencyEntry
 {
-    std::vector<int32_t> SortedIDs = Input;
+    int32_t ID = 0;
+    int32_t Count = 0;
+};
 
+// Finds the three best entries according to the provided comparator
+template <typename TComparator>
+std::array<FrequencyEntry, 3> FindTopThree(
+    const std::vector<int32_t> &Input,
+    TComparator Comparator)
+{ // Sort input IDs to make frequency grouping possible.
+    std::vector<int32_t> SortedIDs = Input;
     std::sort(SortedIDs.begin(), SortedIDs.end());
 
-    struct FrequencyEntry
-    {
-        int32_t ID = 0;
-        int32_t Count = 0;
-    };
+    std::array<FrequencyEntry, 3> TopThree{};
+    std::size_t EntryCount = 0;
 
-    std::array<FrequencyEntry, 3> TopThree {};
-
-    auto ProcessGroup = [&TopThree](int32_t ID, int32_t Counter)
+    // Insert the candidate or replace the least preferred entry if the candidate is better
+    auto ProcessGroup = [&](int32_t ID, int32_t Counter)
     {
-        auto MinEntry = std::min_element(
+        FrequencyEntry Candidate{ID, Counter};
+
+        // Fill the array first
+        if (EntryCount < TopThree.size())
+        {
+            TopThree[EntryCount++] = Candidate;
+            return;
+        }
+
+        // Find the least preferred entry
+        auto WorstEntry = std::max_element(
             TopThree.begin(),
             TopThree.end(),
-            [](const FrequencyEntry& a, const FrequencyEntry& b)
-            {
-                return a.Count < b.Count;
-            }
-        );
+            Comparator);
 
-        if (Counter > MinEntry->Count)
+        // Replace the least preferred entry if the candidate is better
+        if (Comparator(Candidate, *WorstEntry))
         {
-            *MinEntry = FrequencyEntry{ID, Counter};
+            *WorstEntry = Candidate;
         }
     };
 
-    int32_t Counter = 1;
+    // Group consecutive identical IDs and process their frequencies
     std::optional<int32_t> CurrentCountedID = std::nullopt;
-    int32_t LastID;
-    for (auto ID : SortedIDs)
+    int32_t Counter = 0;
+
+    for (const auto ID : SortedIDs)
     {
-        if (ID == CurrentCountedID)
+        if (!CurrentCountedID || ID != CurrentCountedID.value())
+        {
+            if (CurrentCountedID)
+            {
+                ProcessGroup(CurrentCountedID.value(), Counter);
+            }
+
+            CurrentCountedID = ID;
+            Counter = 1;
+        }
+        else
         {
             ++Counter;
         }
-        else {
-            if (CurrentCountedID == std::nullopt)
-            {
-                CurrentCountedID = ID;
-            }
-            else {
-                ProcessGroup(CurrentCountedID.value(), Counter);
-                LastID = CurrentCountedID.value();
-                CurrentCountedID = ID;
-                Counter = 1;
-            }
-        }
     }
-    if (CurrentCountedID.has_value())
+
+    // Process the last group, if the input vector is not empty
+    if (CurrentCountedID)
     {
         ProcessGroup(CurrentCountedID.value(), Counter);
     }
-    
+
+    return TopThree;
+}
+
+// PART 1
+// Finds the three most frequent IDs
+void SolvePart1(const std::vector<int32_t> &Input)
+{
+    const auto TopThree = FindTopThree(
+        Input,
+        [](const FrequencyEntry &a, const FrequencyEntry &b)
+        {
+            return a.Count > b.Count;
+        });
 
     std::println();
     std::println("PART 1");
@@ -108,65 +133,16 @@ void SolvePart1(const std::vector<int32_t>& Input)
     std::println("answer: {}", TopThree[0].ID * TopThree[1].ID * TopThree[2].ID);
 }
 
-// SOLVE PART 2
-void SolvePart2(const std::vector<int32_t>& Input)
+// PART 2
+// Finds the three least frequent IDs.
+void SolvePart2(const std::vector<int32_t> &Input)
 {
-    std::vector<int32_t> SortedIDs = Input;
-
-    std::sort(SortedIDs.begin(), SortedIDs.end());
-
-    struct FrequencyEntry
-    {
-        int32_t ID = 0;
-        int32_t Count = std::numeric_limits<int32_t>::max();;
-    };
-
-    std::array<FrequencyEntry, 3> BottomThree {};
-
-    auto ProcessGroup = [&BottomThree](int32_t ID, int32_t Counter)
-    {
-        auto MaxEntry = std::min_element(
-            BottomThree.begin(),
-            BottomThree.end(),
-            [](const FrequencyEntry& a, const FrequencyEntry& b)
-            {
-                return a.Count > b.Count;
-            }
-        );
-
-        if (Counter < MaxEntry->Count)
+    const auto BottomThree = FindTopThree(
+        Input,
+        [](const FrequencyEntry &a, const FrequencyEntry &b)
         {
-            *MaxEntry = FrequencyEntry{ID, Counter};
-        }
-    };
-
-    int32_t Counter = 1;
-    std::optional<int32_t> CurrentCountedID = std::nullopt;
-    int32_t LastID;
-    for (auto ID : SortedIDs)
-    {
-        if (ID == CurrentCountedID)
-        {
-            ++Counter;
-        }
-        else {
-            if (CurrentCountedID == std::nullopt)
-            {
-                CurrentCountedID = ID;
-            }
-            else {
-                ProcessGroup(CurrentCountedID.value(), Counter);
-                LastID = CurrentCountedID.value();
-                CurrentCountedID = ID;
-                Counter = 1;
-            }
-        }
-    }
-    if (CurrentCountedID.has_value())
-    {
-        ProcessGroup(CurrentCountedID.value(), Counter);
-    }
-    
+            return a.Count < b.Count;
+        });
 
     std::println();
     std::println("PART 2");
@@ -177,14 +153,13 @@ void SolvePart2(const std::vector<int32_t>& Input)
 }
 
 ///////////////////////////////////////////////////////
-///////////////////////////////////////////////////////
 
 int main()
 {
     std::println("ADVENT OF CODE 2026 - DAY 1");
 
     const auto Input = ReadInput("input.txt");
-    
+
     SolvePart1(Input);
 
     SolvePart2(Input);
